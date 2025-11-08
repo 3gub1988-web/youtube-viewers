@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>YouTube: смотрят X</title>
+<style>
+  :root { --text: #fff3d5; }
+  html,body{height:100%;margin:0;background:transparent;font-family:Segoe UI, Tahoma, Arial, sans-serif;}
+  .wrap{
+    width:400px;height:90px;display:flex;align-items:center;gap:12px;
+    box-sizing:border-box;padding:12px 18px;
+  }
+  .logo{width:56px;height:56px;flex:0 0 56px;display:flex;align-items:center;justify-content:center;}
+  .text{color:var(--text);text-shadow:0 0 6px rgba(0,0,0,0.6);}
+  .line1{font-size:16px;opacity:0.95;}
+  .line2{font-size:28px;font-weight:700;margin-top:2px;}
+  .count{margin-left:8px;}
+</style>
+</head>
+<body>
+  <div class="wrap" role="img" aria-label="YouTube: смотрят">
+    <div class="logo" aria-hidden="true">
+      <!-- маленькая иконка YouTube -->
+      <svg width="56" height="56" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="0.5" y="3" width="23" height="14" rx="3" fill="#FF0000"></rect>
+        <path d="M9.5 4.5L16 8.5L9.5 12.5V4.5Z" fill="white"></path>
+      </svg>
+    </div>
+    <div class="text">
+      <div class="line1">YouTube:</div>
+      <div class="line2">смотрят <span id="count">…</span></div>
+    </div>
+  </div>
+
+<script>
+  // Твой Channel ID (уже вставлен)
+  const channelId = "UCBLCCyyWLodmThEbJegN47g";
+  const refreshInterval = 15000; // 15 секунд
+
+  async function fetchViewers() {
+    try {
+      // Получаем последние видео канала (первым ищем в плейлисте uploads)
+      const chResp = await fetch(`https://yt.lemnoslife.com/noKey/channels?part=contentDetails&id=${channelId}`);
+      const chData = await chResp.json();
+      const uploads = chData?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+      if (!uploads) { document.getElementById('count').textContent = "0"; return; }
+
+      // Берём несколько последних видео (maxResults=5) и проверяем, есть ли среди них live
+      const plResp = await fetch(`https://yt.lemnoslife.com/noKey/playlistItems?part=contentDetails&playlistId=${uploads}&maxResults=5`);
+      const plData = await plResp.json();
+      const ids = plData.items?.map(i => i.contentDetails?.videoId).filter(Boolean).join(',');
+      if (!ids) { document.getElementById('count').textContent = "0"; return; }
+
+      const vResp = await fetch(`https://yt.lemnoslife.com/noKey/videos?part=liveStreamingDetails&id=${ids}`);
+      const vData = await vResp.json();
+
+      let viewers = null;
+      if (vData.items && vData.items.length) {
+        for (const it of vData.items) {
+          const c = it?.liveStreamingDetails?.concurrentViewers;
+          if (c !== undefined) { viewers = c; break; }
+        }
+      }
+
+      document.getElementById('count').textContent = (viewers !== null ? viewers : "0");
+    } catch (err) {
+      console.error(err);
+      document.getElementById('count').textContent = "—";
+    }
+  }
+
+  fetchViewers();
+  setInterval(fetchViewers, refreshInterval);
+</script>
+</body>
+</html>
